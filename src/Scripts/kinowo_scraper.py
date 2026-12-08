@@ -2,8 +2,7 @@
 """Eksport repertuarów Kinowo do Redis JSON lub do plików.
 
 Wymagania: Python 3.9 lub nowszy.
-Instalacja klienta Redis: python -m pip install redis tzdata
-Uruchomienie: python kinowo_scraper_dedup.py --redis
+Uruchomienie: python kinowo_scraper.py --redis
 """
 
 import argparse
