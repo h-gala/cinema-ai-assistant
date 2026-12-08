@@ -11,12 +11,12 @@ using StackExchange.Redis;
 using OllamaChatRequest = OllamaSharp.Models.Chat.ChatRequest;
 using OllamaRequestOptions = OllamaSharp.Models.RequestOptions;
 
-// Użycie: dotnet run -- [--model qwen3:8b] [--user anna] [--data data/kinowo] [--ask "Pytanie"]
+// Użycie: dotnet run -- [--model qwen3:8b] [--user anna] [--data data/kinowo] [--email] [--ask "Pytanie"] 
 var arguments = new Dictionary<string, string>();
 for (var i = 0; i < args.Length; i++)
 {
     var option = args[i];
-    if (option is not ("--model" or "--user" or "--data" or "--ask" or "--api-url"))
+    if (option is not ("--model" or "--user" or "--data" or "--ask" or "--api-url" or "--email"))
         continue;
 
     if (option == "--model" && (i + 1 == args.Length || string.IsNullOrWhiteSpace(args[i + 1])
@@ -165,6 +165,20 @@ else
         Console.Error.WriteLine($"Nie można połączyć się z Redisem ({redisConnection}): {ex.Message}");
         return 1;
     }
+}
+
+var register = args.Contains("--register");
+if (register || arguments.ContainsKey("--email"))
+{
+    if (apiHttp is null)
+    {
+        Console.Error.WriteLine("Konta wymagają --api i pustego Data:LocalPath.");
+        return 1;
+    }
+    var account = await AccountSession.StartAsync(
+        apiHttp, register, arguments.GetValueOrDefault("--email"));
+    if (account is null) return 1;
+    user = account;
 }
 
 using (redis)
