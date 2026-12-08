@@ -1,0 +1,28 @@
+@url = http://localhost:5080
+
+### 1. Rejestracja
+POST {{url}}/auth/register
+Content-Type: application/json
+
+{"email":"anna@example.com","password":"TestoweHaslo123!"}
+
+### 2. Logowanie (token pobierze się sam)
+# @name login
+POST {{url}}/auth/login
+Content-Type: application/json
+
+{"email":"anna@example.com","password":"TestoweHaslo123!"}
+
+###
+@token = {{login.response.body.accessToken}}
+
+### 3. Zapis profilu
+PUT {{url}}/me/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name":"Anna","birthDate":"1994-05-10","city":"Warszawa","liked":["Sci-Fi","Dramat"],"excluded":["Horror"],"subtitlesOnly":false,"network":"multikino","preferredTime":"evening","description":"Wolę wieczory"}
+
+### 4. Odczyt profilu
+GET {{url}}/me/profile
+Authorization: Bearer {{token}}
