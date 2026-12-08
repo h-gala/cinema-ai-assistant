@@ -1,0 +1,24 @@
+{
+  "Ollama": {
+    "Endpoint": "http://localhost:11434",
+    "Model": "gemma4:latest",
+    "NumCtx": 16384
+  },
+  "Agent": {
+    "MaxIterations": 8,
+    "TimeoutSeconds": 180,
+    "EnforceAgeRating": true
+  },
+  "Data": {
+    //"Mode": "Local",
+    //"LocalPath": "../data/kinowo"
+    "Mode": "Redis",
+    "ConnectionString": "127.0.0.1:6379"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}

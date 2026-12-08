@@ -96,7 +96,7 @@ public sealed class LocalCinemaStore : ICinemaStore
 
                     // Nazwa kina: kodujemy tylko separator klucza i znak ucieczki (jak w scraperze).
                     var cinemaKey = cinema.Replace("%", "%25").Replace(":", "%3A");
-                    var key = $"{city}:{Chain(cinema)}:{cinemaKey}:{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+                    var key = $"repertoire:{city}:{Chain(cinema)}:{cinemaKey}:{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
                     if (!grouped.TryGetValue(key, out var list))
                         grouped[key] = list = new();
 

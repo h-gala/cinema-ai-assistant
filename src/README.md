@@ -2,6 +2,10 @@
 
 Asystent odpowiadający po polsku na pytania o repertuar kin. Model (Ollama) proponuje wywołania narzędzi, a aplikacja je waliduje, wykonuje i oddaje wyniki. Dane o kinach, filmach i seansach pochodzą ze scrapera Kinowo i mogą być czytane z **Redisa** albo z **lokalnych plików JSON** (bez Redisa).
 
+## Interfejs webowy
+
+Ekran wyboru profilu, czat i kafelki seansów uruchomisz z projektu `CinemaAgent.Web`. Kroki dla Windows i Visual Studio 2026 znajdziesz w [instrukcji uruchomienia](URUCHOMIENIE.md).
+
 ## Wymagania
 
 | Komponent | Do czego | Wymagany |

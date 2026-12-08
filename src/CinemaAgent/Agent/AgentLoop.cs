@@ -16,12 +16,13 @@ public sealed class AgentLoop(
 
     public async Task<string> RunTurnAsync(
         List<ChatMessage> history,
-        string userMessage)
+        string userMessage,
+        CancellationToken cancellationToken = default)
     {
         trimmer?.Trim(history);
 
-        using var cts = new CancellationTokenSource(
-            TimeSpan.FromSeconds(opt.TimeoutSeconds));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(opt.TimeoutSeconds));
 
         history.Add(new ChatMessage(ChatRole.User, userMessage));
 
