@@ -14,6 +14,7 @@ packages/
 
 # --- IDE: Visual Studio / Rider / VS Code ---
 .vs/
+*/.vs
 .idea/
 *.suo
 *.user
