@@ -37,17 +37,20 @@ public sealed class CinemaTools
     private readonly UserProfile user;
     private readonly bool enforceAgeRating;
     private readonly Func<DateTimeOffset> utcNow;
+    private readonly RecommendationTools? recommendations;
 
     public CinemaTools(
         ICinemaStore store,
         UserProfile user,
         bool enforceAgeRating,
-        Func<DateTimeOffset>? utcNow = null)
+        Func<DateTimeOffset>? utcNow = null,
+        RecommendationTools? recommendations = null)
     {
         this.store = store;
         this.user = user;
         this.enforceAgeRating = enforceAgeRating;
         this.utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        this.recommendations = recommendations;
     }
 
     public IReadOnlyList<AIFunction> CreateAll() =>
@@ -337,6 +340,8 @@ public sealed class CinemaTools
                         item.Candidate.Schedule.Cinema.Id,
                         item.Candidate.Schedule.Day))
                     .ToList();
+                var film = new RecommendedFilm(group.Key, first.Movie!.Title, first.Movie.AgeRating,
+                    first.Movie.Genres ?? [], ParseDuration(first.Movie.Duration), null, []);
 
                 return new
                 {
@@ -357,12 +362,21 @@ public sealed class CinemaTools
                                 "yyyy-MM-dd",
                                 CultureInfo.InvariantCulture),
 
-                            Times = place.Select(item =>
+                            Times = recommendations is null ? place.Select(item =>
                                 item.Candidate.Screening.Format
                                     is { Length: > 0 } screeningFormat
                                         ? $"{item.Candidate.Screening.Time} {screeningFormat}"
                                         : item.Candidate.Screening.Time)
-                                .ToList()
+                                .ToList() : null,
+                            Screenings = recommendations is null ? null : place.Select(item =>
+                            {
+                                var screening = item.Candidate.Screening;
+                                var option = new ScreeningOption("", item.Candidate.Schedule.Cinema.Name,
+                                    item.Candidate.Schedule.Cinema.City,
+                                    place.Key.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                                    screening.Time, screening.Format, screening.Room, SafeTicketUrl(screening.TicketUrl));
+                                return new { Ref = recommendations.Register(film, option), screening.Time, screening.Format };
+                            }).ToList()
                         })
                         .ToList(),
 
@@ -373,6 +387,11 @@ public sealed class CinemaTools
             }).ToList()
         });
     }
+
+    private static string? SafeTicketUrl(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var url) &&
+        url.Scheme is "http" or "https" && !string.IsNullOrEmpty(url.Host)
+            ? url.AbsoluteUri : null;
 
 
     [Description("Get details of one movie: genres, director, cast, countries, length, age rating. " +
@@ -582,7 +601,18 @@ public sealed class CinemaTools
         return null;
     }
 
-    private async Task<List<ScheduleKey>> ListSchedules(CancellationToken cancellationToken)
+    public static async Task<string[]> ListCitiesAsync(ICinemaStore store, DateOnly from, CancellationToken cancellationToken)
+    {
+        var schedules = await ReadSchedules(store, cancellationToken);
+        return schedules.Where(schedule => schedule.Day >= from)
+            .Select(schedule => schedule.Cinema.City).Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private Task<List<ScheduleKey>> ListSchedules(CancellationToken cancellationToken) =>
+        ReadSchedules(store, cancellationToken);
+
+    private static async Task<List<ScheduleKey>> ReadSchedules(ICinemaStore store, CancellationToken cancellationToken)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var schedules = new List<ScheduleKey>();

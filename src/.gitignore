@@ -66,3 +66,6 @@ __pycache__/
 *.py[cod]
 
 CinemaAgent/data/*
+data/kinowo/
+node_modules/
+CinemaAgent.Web/wwwroot/
