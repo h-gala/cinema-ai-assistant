@@ -11,6 +11,10 @@ Odpowiada po polsku na pytania o seanse w polskich kinach i uwzględnia profil u
 | Redis | filmy i seanse |
 | PostgreSQL | konta, profile, grupy |
 
+## Interfejs webowy
+
+Ekran wyboru profilu, czat i kafelki seansów uruchomisz z projektu `CinemaAgent.Web`. Kroki dla Windows i Visual Studio 2026 znajdziesz w [instrukcji uruchomienia](URUCHOMIENIE.md).
+
 ## Wymagania
 
 - .NET SDK 9

@@ -1,0 +1,37 @@
+:root {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  color: #f6f0e8;
+  background: #151318;
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --background: #151318;
+  --surface: #1d1a21;
+  --surface-secondary: #242028;
+  --text: #f6f0e8;
+  --muted: #c1b6c1;
+  --accent: #f3c688;
+  --border: #3a333d;
+  --heading: 'Instrument Serif', Georgia, serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 290px; min-height: 100dvh; }
+h1, h2, h3, p { margin: 0; }
+button, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

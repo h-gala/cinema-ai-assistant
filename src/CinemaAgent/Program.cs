@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using CinemaAgent.Agent;
 using CinemaAgent.Storage;
@@ -8,8 +7,6 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using OllamaSharp;
 using StackExchange.Redis;
-using OllamaChatRequest = OllamaSharp.Models.Chat.ChatRequest;
-using OllamaRequestOptions = OllamaSharp.Models.RequestOptions;
 
 // Użycie: dotnet run -- [--model qwen3:8b] [--user anna] [--data data/kinowo] [--email] [--ask "Pytanie"] 
 var arguments = new Dictionary<string, string>();
@@ -31,15 +28,6 @@ for (var i = 0; i < args.Length; i++)
 }
 
 var useApi = args.Contains("--api");
-
-// Sztuczny czas z konfiguracji: wartość bez strefy traktujemy jako czas warszawski.
-static DateTimeOffset ParseNow(string value, TimeZoneInfo zone)
-{
-    var parsed = DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-    return parsed.Kind == DateTimeKind.Unspecified
-        ? new DateTimeOffset(parsed, zone.GetUtcOffset(parsed))
-        : new DateTimeOffset(parsed);
-}
 
 var cfg = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)
@@ -97,9 +85,7 @@ using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) })
 }
 
 // Cały agent (prompt i narzędzia) pracuje w czasie warszawskim, niezależnie od strefy maszyny.
-var warsaw = TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
-var now = TimeZoneInfo.ConvertTime(
-    agentOpt.Now is { } fixedNow ? ParseNow(fixedNow, warsaw) : DateTimeOffset.UtcNow, warsaw);
+var now = AgentClock.Now(agentOpt.Now);
 
 // Źródło danych: lokalne pliki JSON ze scrapera (--data <ścieżka> albo Data:LocalPath) lub Redis.
 var localData = arguments.GetValueOrDefault("--data") ?? cfg["Data:LocalPath"];
@@ -249,26 +235,4 @@ using (redis)
         await Ask(line);
     }
     return 0;
-}
-
-// Nakłada num_ctx na każde żądanie do Ollamy.
-sealed class NumCtxClient(IChatClient inner, int numCtx) : DelegatingChatClient(inner)
-{
-    private ChatOptions Patch(ChatOptions? options)
-    {
-        options = options?.Clone() ?? new ChatOptions();
-        options.RawRepresentationFactory = _ => new OllamaChatRequest
-        {
-            Options = new OllamaRequestOptions { NumCtx = numCtx }
-        };
-        return options;
-    }
-
-    public override Task<ChatResponse> GetResponseAsync(
-        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        => base.GetResponseAsync(messages, Patch(options), cancellationToken);
-
-    public override IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        => base.GetStreamingResponseAsync(messages, Patch(options), cancellationToken);
 }
