@@ -124,6 +124,20 @@ public static class Accounts
             return Results.NoContent();
         });
 
+        api.MapGet("/groups", async (ClaimsPrincipal u, NpgsqlDataSource db) =>
+        {
+            await using var cmd = Sql(db, """
+                select g.id, g.name, g.invite_code
+                from groups g join group_members m on m.group_id = g.id
+                where m.user_id = $1 order by g.name
+                """, Id(u));
+            await using var r = await cmd.ExecuteReaderAsync();
+            var groups = new List<object>();
+            while (await r.ReadAsync())
+                groups.Add(new { id = r.GetGuid(0), name = r.GetString(1), inviteCode = r.GetString(2) });
+            return Results.Ok(groups);
+        });
+
         api.MapPost("/groups", async (NewGroup g, ClaimsPrincipal u, NpgsqlDataSource db) =>
         {
             var id = Guid.NewGuid();
@@ -156,7 +170,8 @@ public static class Accounts
             if (await check.ExecuteScalarAsync() is null) return Results.NotFound();
 
             await using var cmd = Sql(db, """
-                select p.liked, p.excluded, p.subtitles_only
+                select p.liked, p.excluded, p.subtitles_only,
+                       date_part('year', age(p.birth_date))::int, p.city
                 from group_members m join profiles p on p.user_id = m.user_id
                 where m.group_id = $1
                 """, groupId);
@@ -164,7 +179,8 @@ public static class Accounts
             var members = new List<UserPreferences>();
             while (await r.ReadAsync())
                 members.Add(new UserPreferences(
-                    r.GetFieldValue<string[]>(0), r.GetFieldValue<string[]>(1), r.GetBoolean(2)));
+                    r.GetFieldValue<string[]>(0), r.GetFieldValue<string[]>(1),
+                    r.GetBoolean(2), r.GetInt32(3), r.GetString(4)));
 
             return members.Count == 0
                 ? Results.NoContent()

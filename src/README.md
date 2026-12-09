@@ -33,6 +33,13 @@ dotnet run --project CinemaAgent -- --user anna --data data/kinowo
 
 Wpisz pytanie, np. „Co grają dzisiaj wieczorem?”. Pusta linia lub `exit` kończy.
 
+To samo w aplikacji z menu (wybierz **Tryb demo**, potem **Rozmowa z asystentem**):
+
+```powershell
+$env:Data__LocalPath = "data/kinowo"
+dotnet run --project CinemaAgent -- --app
+```
+
 ## Pełny start (z kontami)
 
 ### 1. Bazy danych
@@ -70,6 +77,7 @@ dotnet user-secrets set "Api:Key" "twoj-dlugi-klucz" --project CinemaAgent.Api
 
 dotnet user-secrets init --project CinemaAgent
 dotnet user-secrets set "CinemaApi:Key" "twoj-dlugi-klucz" --project CinemaAgent
+dotnet user-secrets set "CinemaApi:BaseUrl" "http://localhost:5080" --project CinemaAgent
 ```
 
 ### 4. API (osobny terminal, zostaw otwarty)
@@ -89,6 +97,8 @@ dotnet run --project CinemaAgent -- --api --api-url http://localhost:5080 --regi
 # kolejne uruchomienia
 dotnet run --project CinemaAgent -- --api --api-url http://localhost:5080 --email ty@example.com
 ```
+
+Albo w aplikacji z menu (adres API pobierany z `CinemaApi:BaseUrl`): `dotnet run --project CinemaAgent -- --app`, a w menu **Zarejestruj się** lub **Zaloguj się**.
 
 ## Ręczne testy API: `test.http`
 
@@ -140,23 +150,38 @@ python run.py --clear
 
 Oba skrypty łączą się domyślnie z `redis://127.0.0.1:6379/0`. Inny adres ustawisz zmienną `REDIS_URL`; nie zmienia ona konfiguracji agenta ani API.
 
-## Argumenty agenta
+## Uruchamianie agenta
+
+Są dwa tryby.
+
+**Aplikacja z menu** (konta, grupy, przełączanie trybów): jedna flaga `--app`, resztę ustawia konfiguracja (patrz niżej).
+
+```powershell
+dotnet run --project CinemaAgent -- --app
+```
+
+Start: zaloguj się, zarejestruj się, tryb demo (profile `anna`, `piotr`, `ola`) lub zakończ. Po zalogowaniu: rozmowa z asystentem, zmiana profilu rozmowy (osobisty lub grupa), utworzenie grupy, dołączenie po kodzie, lista grup z kodami i wylogowanie. Rozmowa jest zapamiętana, dopóki nie zmienisz profilu rozmowy.
+
+**Tryb klasyczny** (argumenty, bez menu):
 
 | Argument | Znaczenie |
 |---|---|
 | `--api`, `--api-url <adres>` | dane przez API |
 | `--register` | nowe konto (wymaga `--api`) |
 | `--email <adres>` | logowanie (wymaga `--api`) |
+| `--create-group "<nazwa>"` | tworzy grupę i wypisuje kod zaproszenia (wymaga konta) |
+| `--join-group <kod>` | dołącza do grupy po kodzie |
+| `--group <nazwa lub id>` | rozmowa na profilu grupy zamiast osobistym |
 | `--user <id>` | profil demo: `anna` (domyślny), `piotr`, `ola` |
 | `--data <ścieżka>` | dane z plików JSON; ma pierwszeństwo przed `--api` |
 | `--model <nazwa>` | inny model Ollamy z obsługą narzędzi |
 | `--ask "<pytanie>"` | jedno pytanie i koniec |
 
-Bez `--api` i `--data` agent czyta bezpośrednio z Redisa.
+Bez `--api` i `--data` agent czyta bezpośrednio z Redisa. W trybie `--app` odpowiednikami argumentów są klucze konfiguracji: `Ollama:Model`, `Data:LocalPath`, `CinemaApi:BaseUrl` i `CinemaApi:Key`.
 
 ## Konfiguracja
 
-`CinemaAgent/appsettings.json` lub zmienne środowiskowe (np. `Ollama__Model`).
+`CinemaAgent/appsettings.json`, user-secrets lub zmienne środowiskowe (np. `Ollama__Model`).
 
 | Klucz | Domyślnie | Opis |
 |---|---|---|
@@ -169,8 +194,9 @@ Bez `--api` i `--data` agent czyta bezpośrednio z Redisa.
 | `Agent:Now` | `null` | sztuczny czas, np. dla starych danych |
 | `Agent:Debug` | `true` | log wywołań narzędzi |
 | `Agent:EnforceAgeRating` | `true` | filtr wiekowy |
-| `Data:LocalPath` | `null` | domyślna ścieżka danych lokalnych |
-| `Redis:ConnectionString` | `127.0.0.1:6379` | Redis w trybie bezpośrednim |
+| `Data:LocalPath` | `null` | dane z plików JSON (ma pierwszeństwo) |
+| `CinemaApi:BaseUrl`, `CinemaApi:Key` | `null` | adres i klucz API: włączają konta, grupy i dane przez API |
+| `Redis:ConnectionString` | `127.0.0.1:6379` | Redis bezpośrednio, gdy nie ustawiono API ani plików |
 
 ## Jak działa profil
 
@@ -180,6 +206,25 @@ Bez `--api` i `--data` agent czyta bezpośrednio z Redisa.
 - Profil trafia do promptu modelu.
 
 Skille agenta leżą w `CinemaAgent/Skills/<id>/SKILL.md`. Nowy skill trzeba też dopisać w `Agent/SkillTools.cs`.
+
+## Grupy
+
+Grupa łączy profile członków, a agent szuka seansu odpowiedniego dla wszystkich. Wymaga kont (API).
+
+1. Osoba 1: **Utwórz grupę** (`--create-group`) i przekaż znajomym wypisany kod.
+2. Pozostałe osoby (z wypełnionym profilem): **Dołącz do grupy** (`--join-group`).
+3. Dowolny członek: **Zmień profil rozmowy** (`--group`), wybiera grupę, a potem rozmawia z asystentem.
+
+- Wyklucza gatunki niechciane przez **kogokolwiek**, a lubiane łączy tak, by nikt nie był mocno poszkodowany.
+- Filtr wiekowy używa wieku **najmłodszej osoby**, a miasto jest najczęstsze w grupie.
+- Agent nie widzi, kto co lubi, tylko wynik zbiorczy. W dwuosobowej grupie da się go jednak częściowo odgadnąć.
+- Kod zaproszenia daje dostęp do grupy, więc udostępniaj go ostrożnie.
+
+## Struktura aplikacji
+
+`CinemaAgent/App/`: logika aplikacji z menu oddzielona od interfejsu. `IAppUi` to wszystko, czego wymaga od UI (konsola: `ConsoleUi`). Tryby pracy to klasy `IMode` w `App/Modes/`: nowy tryb to nowa klasa i wpis w `AppBootstrap`.
+
+Inne interfejsy (np. webowy) mogą użyć tych samych klocków: `AccountClient` i `GroupClient` (komunikacja z API), `ProfileMapper`, `IChatSessionFactory` (rozmowa).
 
 ## Najczęstsze problemy
 
@@ -194,4 +239,4 @@ Skille agenta leżą w `CinemaAgent/Skills/<id>/SKILL.md`. Nowy skill trzeba te�
 
 ## Ograniczenia
 
-Grupy działają na razie tylko w API, nie w agencie. Brakuje resetu hasła, usuwania konta i odświeżania tokenu. Konfiguracja służy do pracy lokalnej, nie do publicznego wdrożenia.
+Brakuje edycji profilu po rejestracji, wychodzenia z grupy i jej usuwania, resetu hasła, usuwania konta i odświeżania tokenu. Konfiguracja służy do pracy lokalnej, nie do publicznego wdrożenia.

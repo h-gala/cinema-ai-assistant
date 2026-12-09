@@ -30,7 +30,7 @@ public sealed class AccountClient(HttpClient http)
     /// <returns>null, gdy konto nie ma jeszcze profilu</returns>
     public async Task<ProfileData?> GetProfileAsync()
     {
-        using var response = await SendAsync(HttpMethod.Get);
+        using var response = await SendAsync(HttpMethod.Get, "me/profile");
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         await EnsureAsync(response);
         return await response.Content.ReadFromJsonAsync<ProfileData>();
@@ -38,18 +38,19 @@ public sealed class AccountClient(HttpClient http)
 
     public async Task SaveProfileAsync(ProfileData profile)
     {
-        using var response = await SendAsync(HttpMethod.Put, JsonContent.Create(profile));
+        using var response = await SendAsync(HttpMethod.Put, "me/profile", JsonContent.Create(profile));
         await EnsureAsync(response);
     }
 
-    private Task<HttpResponseMessage> SendAsync(HttpMethod method, HttpContent? content = null)
+    /// <summary>Zapytanie z tokenem zalogowanego użytkownika.</summary>
+    public Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, HttpContent? content = null)
     {
-        var request = new HttpRequestMessage(method, "me/profile") { Content = content };
+        var request = new HttpRequestMessage(method, path) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return http.SendAsync(request);
     }
 
-    private static async Task EnsureAsync(HttpResponseMessage response)
+    public static async Task EnsureAsync(HttpResponseMessage response)
     {
         if (response.IsSuccessStatusCode) return;
         var details = await response.Content.ReadAsStringAsync();

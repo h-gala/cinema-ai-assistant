@@ -2,10 +2,12 @@ using CinemaAgent.Models;
 
 namespace CinemaAgent.Users;
 
+public record AccountResult(AccountClient Client, UserProfile User);
+
 /// <summary>Przebieg: rejestracja lub logowanie, profil, model dla agenta.</summary>
 public static class AccountSession
 {
-    public static async Task<UserProfile?> StartAsync(HttpClient http, bool register, string? email)
+    public static async Task<AccountResult?> StartAsync(HttpClient http, bool register, string? email)
     {
         try
         {
@@ -22,7 +24,7 @@ public static class AccountSession
                 profile = ProfileWizard.CreateProfile();
                 await client.SaveProfileAsync(profile);
             }
-            return ToUserProfile(email, profile);
+            return new AccountResult(client, ToUserProfile(email, profile));
         }
         catch (HttpRequestException ex)
         {
