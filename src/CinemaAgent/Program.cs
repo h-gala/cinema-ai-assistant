@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using CinemaAgent.Agent;
+using CinemaAgent.App;
 using CinemaAgent.Storage;
 using CinemaAgent.Tools;
 using CinemaAgent.Users;
@@ -8,12 +10,15 @@ using Microsoft.Extensions.Configuration;
 using OllamaSharp;
 using StackExchange.Redis;
 
-// Użycie: dotnet run -- [--model qwen3:8b] [--user anna] [--data data/kinowo] [--ask "Pytanie"]
+// Tryb aplikacji z menu: dotnet run -- --app
+// Tryb klasyczny: dotnet run -- [--model m] [--user id] [--data ścieżka] [--ask "Pytanie"]
+//   [--api --api-url url] [--email adres | --register] [--create-group nazwa] [--join-group kod] [--group nazwa]
 var arguments = new Dictionary<string, string>();
 for (var i = 0; i < args.Length; i++)
 {
     var option = args[i];
-    if (option is not ("--model" or "--user" or "--data" or "--ask" or "--api-url"))
+    if (option is not ("--model" or "--user" or "--data" or "--ask" or "--api-url" or "--email"
+                       or "--create-group" or "--join-group" or "--group"))
         continue;
 
     if (option == "--model" && (i + 1 == args.Length || string.IsNullOrWhiteSpace(args[i + 1])
@@ -29,12 +34,30 @@ for (var i = 0; i < args.Length; i++)
 
 var useApi = args.Contains("--api");
 
+// Sztuczny czas z konfiguracji: wartość bez strefy traktujemy jako czas warszawski.
+static DateTimeOffset ParseNow(string value, TimeZoneInfo zone)
+{
+    var parsed = DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+    return parsed.Kind == DateTimeKind.Unspecified
+        ? new DateTimeOffset(parsed, zone.GetUtcOffset(parsed))
+        : new DateTimeOffset(parsed);
+}
+
 var cfg = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)
     .AddJsonFile("appsettings.json")
     .AddUserSecrets<Program>(optional: true)
     .AddEnvironmentVariables()
     .Build();
+
+// Aplikacja z menu (logowanie, grupy). Reszta pliku to tryb klasyczny.
+if (args.Contains("--app"))
+{
+    using var host = await AppBootstrap.BuildAsync(cfg, new ConsoleUi());
+    if (host is null) return 1;
+    await host.RunAsync();
+    return 0;
+}
 
 var ollama = cfg.GetSection("Ollama").Get<OllamaOptions>() ?? new();
 if (arguments.TryGetValue("--model", out var model))
@@ -85,7 +108,9 @@ using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) })
 }
 
 // Cały agent (prompt i narzędzia) pracuje w czasie warszawskim, niezależnie od strefy maszyny.
-var now = AgentClock.Now(agentOpt.Now);
+var warsaw = TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
+var now = TimeZoneInfo.ConvertTime(
+    agentOpt.Now is { } fixedNow ? ParseNow(fixedNow, warsaw) : DateTimeOffset.UtcNow, warsaw);
 
 // Źródło danych: lokalne pliki JSON ze scrapera (--data <ścieżka> albo Data:LocalPath) lub Redis.
 var localData = arguments.GetValueOrDefault("--data") ?? cfg["Data:LocalPath"];
@@ -151,6 +176,38 @@ else
         Console.Error.WriteLine($"Nie można połączyć się z Redisem ({redisConnection}): {ex.Message}");
         return 1;
     }
+}
+
+// Konta i grupy (tylko z --api).
+var register = args.Contains("--register");
+var groupOptions = new GroupOptions(
+    arguments.GetValueOrDefault("--create-group"),
+    arguments.GetValueOrDefault("--join-group"),
+    arguments.GetValueOrDefault("--group"));
+
+if (register || arguments.ContainsKey("--email"))
+{
+    if (apiHttp is null)
+    {
+        Console.Error.WriteLine("Konta wymagają --api i pustego Data:LocalPath.");
+        return 1;
+    }
+    var account = await AccountSession.StartAsync(
+        apiHttp, register, arguments.GetValueOrDefault("--email"));
+    if (account is null) return 1;
+    user = account.User;
+
+    if (groupOptions.Any)
+    {
+        var grouped = await GroupSession.ApplyAsync(account.Client, groupOptions, user);
+        if (grouped is null) return 1;
+        user = grouped;
+    }
+}
+else if (groupOptions.Any)
+{
+    Console.Error.WriteLine("Grupy wymagają konta: dodaj --email (albo --register).");
+    return 1;
 }
 
 using (redis)
