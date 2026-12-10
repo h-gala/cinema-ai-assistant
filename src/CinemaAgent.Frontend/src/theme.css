@@ -1,0 +1,63 @@
+/* Palety aplikacji. Zmień wartości tutaj, aby ustawić kolory obu motywów. */
+:root {
+  color-scheme: dark;
+  --clear: transparent;
+  --background: #19141b;
+  --surface: #211a24;
+  --surface-raised: #2a212d;
+  --surface-soft: #332638;
+  --surface-hover: #422b42;
+  --surface-inset: #1b151e;
+  --text: #fbf1f8;
+  --muted: #d3becd;
+  --accent: #ff9bcf;
+  --accent-hover: #ffbce0;
+  --on-accent: #341326;
+  --border: #49394c;
+  --border-strong: #6a4864;
+  --error-border: #925769;
+  --error-surface: #422632;
+  --error-text: #ffdce3;
+  --spotlight: #53324f;
+  --shadow: #10091178;
+  --avatar-anna: #60334b;
+  --avatar-anna-text: #ffd1e8;
+  --avatar-piotr: #503553;
+  --avatar-piotr-text: #f0c4ed;
+  --avatar-ola: #40345d;
+  --avatar-ola-text: #e0d1ff;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: #fff8fc;
+  --surface: #fffafd;
+  --surface-raised: #f9edf5;
+  --surface-soft: #f3e3ee;
+  --surface-hover: #f6dcea;
+  --surface-inset: #fff;
+  --text: #321c2b;
+  --muted: #65465a;
+  --accent: #a32161;
+  --accent-hover: #8c1a50;
+  --on-accent: #fff8fc;
+  --border: #e2cbd9;
+  --border-strong: #bd90ad;
+  --error-border: #c57d88;
+  --error-surface: #ffebef;
+  --error-text: #82273d;
+  --spotlight: #eac6df;
+  --shadow: #5b2a4b24;
+  --avatar-anna: #f7d0e3;
+  --avatar-anna-text: #7d244d;
+  --avatar-piotr: #ead5ee;
+  --avatar-piotr-text: #61376a;
+  --avatar-ola: #e5dcf8;
+  --avatar-ola-text: #504178;
+}
+
+:root {
+  --hero-glow: color-mix(in srgb, var(--spotlight) 61%, var(--background));
+  --spotlight-fill: color-mix(in srgb, var(--spotlight) 30%, var(--clear));
+  --spotlight-ring: color-mix(in srgb, var(--spotlight) 48%, var(--clear));
+}

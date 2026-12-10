@@ -27,6 +27,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "CinemaAgent.Frontend", "Cin
 		CinemaAgent.Frontend\src\api.ts = CinemaAgent.Frontend\src\api.ts
 		CinemaAgent.Frontend\src\Cinema.module.css = CinemaAgent.Frontend\src\Cinema.module.css
 		CinemaAgent.Frontend\src\base.css = CinemaAgent.Frontend\src\base.css
+		CinemaAgent.Frontend\src\AccountHome.tsx = CinemaAgent.Frontend\src\AccountHome.tsx
+		CinemaAgent.Frontend\src\Groups.tsx = CinemaAgent.Frontend\src\Groups.tsx
+		CinemaAgent.Frontend\src\ThemeToggle.tsx = CinemaAgent.Frontend\src\ThemeToggle.tsx
+		CinemaAgent.Frontend\src\Account.module.css = CinemaAgent.Frontend\src\Account.module.css
+		CinemaAgent.Frontend\src\theme.css = CinemaAgent.Frontend\src\theme.css
 	EndProjectSection
 EndProject
 Global

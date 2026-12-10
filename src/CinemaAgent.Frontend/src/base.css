@@ -1,18 +1,10 @@
 :root {
   font-family: 'DM Sans', system-ui, sans-serif;
-  color: #f6f0e8;
-  background: #151318;
-  color-scheme: dark;
+  color: var(--text);
+  background: var(--background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
-  --background: #151318;
-  --surface: #1d1a21;
-  --surface-secondary: #242028;
-  --text: #f6f0e8;
-  --muted: #c1b6c1;
-  --accent: #f3c688;
-  --border: #3a333d;
   --heading: 'Instrument Serif', Georgia, serif;
 }
 

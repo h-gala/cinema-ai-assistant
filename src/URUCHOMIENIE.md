@@ -1,94 +1,75 @@
 # CinemaAgent w Visual Studio 2026
 
-Rozpakuj ZIP do nowego folderu. Rozwiązanie zawiera projekt React połączony z istniejącym agentem .NET oraz dotychczasowe projekty konsolowy i API danych.
+Rozpakuj ZIP. Wszystkie polecenia zaczynaj w folderze `src`, w którym znajduje się `CinemaAgent.sln`. Frontend w React obsługuje konta, profile, grupy i rozmowy z agentem. Korzysta z tego samego `CinemaAgent.Api` i tej samej bazy kont co tryb konsolowy `--app`.
 
 ## 1. Przygotuj narzędzia
 
-- W **Visual Studio Installer** wybierz **Modyfikuj** i sprawdź, czy masz pakiet roboczy **ASP.NET i tworzenie aplikacji internetowych** (*ASP.NET and web development*).
-- Zainstaluj **.NET 9 SDK**. Projekty mają ustawiony `net9.0`. Sprawdź `dotnet --list-sdks` i `dotnet --list-runtimes`. Wśród środowisk uruchomieniowych powinien być `Microsoft.AspNetCore.App 9.0.x`.
-- Zainstaluj **Node.js 22.12 lub nowszy**. Zawiera npm. Sprawdź `node --version` i `npm.cmd --version`.
-- Uruchom aplikację **Ollama** w Windows. W PowerShell użyj `ollama list`. Jeśli brakuje modelu, uruchom `ollama pull gemma4`. Jeśli w swoim projekcie używasz innego modelu z obsługą narzędzi, wpisz jego nazwę z `ollama list` w `CinemaAgent.Web/websettings.json` pod `Ollama:Model`.
-- Do pobierania repertuaru przygotuj **Python 3.9 lub nowszy**. Sprawdź `py --version`. Jeśli Python jest dostępny jako `python`, używaj tego polecenia w miejsce `py`.
+- Visual Studio z pakietem roboczym **ASP.NET i tworzenie aplikacji internetowych** oraz **.NET 9 SDK**.
+- **Node.js 22.12 lub nowszy** z npm oraz **Python 3.9 lub nowszy** do pobrania repertuaru.
+- **Ollama** z modelem ustawionym w `CinemaAgent.Web/websettings.json` w polu `Ollama:Model`. Domyślną nazwę `gemma4:latest` sprawdzisz przez `ollama list`. Jeśli brakuje modelu, uruchom `ollama pull gemma4`.
+- **Docker Desktop**, jeśli uruchamiasz PostgreSQL i Redis z dołączonego `docker-compose.yaml`. Możesz też wskazać istniejące instancje.
 
-Po instalacji narzędzi otwórz nowy terminal, żeby odczytał zaktualizowaną zmienną `PATH`.
+## 2. Uruchom API kont i repertuar
 
-## 2. Przygotuj dane i zbuduj Reacta
+Jeśli masz działające `CinemaAgent.Api` z trybu konsolowego, użyj jego adresu w `CinemaAgent.Web/websettings.json` w polu `CinemaApi:BaseUrl`. Frontend skorzysta z dotychczasowych kont i grup. Domyślna konfiguracja wskazuje `http://localhost:5237`, czyli profil `http` projektu `CinemaAgent.Api`.
 
-W PowerShell przejdź do katalogu z `CinemaAgent.sln`. Polecenie poniżej zapisuje repertuar Warszawy do `data/kinowo/warszawa.json`. Jeśli masz już katalog z aktualnymi plikami ze scrapera, możesz je skopiować do `data/kinowo` albo wskazać ich położenie w `websettings.json` w polu `Data:LocalPath`.
+Przy pierwszym uruchomieniu utwórz plik `src/.env` z wpisem `POSTGRES_PASSWORD=twoje_lokalne_haslo`. Jeśli masz już bazę w Dockerze, wpisz jej istniejące hasło. Z katalogu `src` wykonaj poniższe polecenia, podstawiając to samo hasło w connection stringu.
 
 ```powershell
-py .\Scripts\kinowo_scraper.py --city warszawa --output-dir .\data\kinowo
+docker compose up -d
+dotnet user-secrets set "ConnectionStrings:Db" "Host=localhost;Port=5432;Database=cinema;Username=cinema;Password=twoje_lokalne_haslo" --project .\CinemaAgent.Api
+py .\run.py --fetch --redis --city warszawa
+```
+
+W osobnym terminalu uruchom API i zostaw je włączone.
+
+```powershell
+dotnet run --project .\CinemaAgent.Api --launch-profile http
+```
+
+Projekt API tworzy tabele kont przy pierwszym starcie. Jego dostępność sprawdzisz pod [http://localhost:5237/health](http://localhost:5237/health). Domyślnie `CinemaAgent.Web` czyta repertuar bezpośrednio z lokalnego Redisa. Przeglądarka wysyła żądania wyłącznie do projektu webowego. Logowanie w API i token konta obsługuje projekt webowy po stronie serwera.
+
+## 3. Zbuduj i uruchom frontend
+
+```powershell
 Set-Location .\CinemaAgent.Frontend
 npm.cmd ci
 npm.cmd run build
 Set-Location ..
 ```
 
-`npm.cmd ci` instaluje wersje zapisane w `package-lock.json`. `npm.cmd run build` sprawdza typy TypeScript i zapisuje aplikację w `CinemaAgent.Web/wwwroot`. W trybie lokalnym projekt webowy odczytuje pliki repertuaru z `../data/kinowo`, licząc ścieżkę od `CinemaAgent.Web`. Po ponownym pobraniu danych zrestartuj projekt webowy, żeby wczytał nowe pliki.
-
-## 3. Uruchom w Visual Studio
-
 1. Otwórz `CinemaAgent.sln`.
-2. W **Eksploratorze rozwiązań** kliknij prawym przyciskiem projekt **CinemaAgent.Web** i wybierz **Ustaw jako projekt startowy** (*Set as Startup Project*).
-3. Na pasku obok zielonego przycisku uruchamiania wybierz profil **CinemaAgent.Web**. Naciśnij **F5**.
-4. Jeśli przeglądarka się nie otworzy, wejdź na [http://localhost:5095](http://localhost:5095).
-5. Wybierz **Annę** i zapytaj „Poleć film w Warszawie na dziś wieczorem”. Jeśli na dziś brakuje seansów, zapytaj o jutro. Możesz potem zmienić profil, żeby zacząć nową rozmowę.
+2. W Eksploratorze rozwiązań kliknij prawym przyciskiem **CinemaAgent.Web** i wybierz **Ustaw jako projekt startowy**.
+3. Wybierz profil uruchamiania **CinemaAgent.Web** obok zielonego przycisku i naciśnij **F5**.
+4. Otwórz [http://localhost:5095](http://localhost:5095), zaloguj się lub utwórz konto. Przy pierwszym logowaniu uzupełnij imię i datę urodzenia. Miasto, gatunki, napisy i pozostałe preferencje możesz później zmienić w **Mój profil**.
+5. Wybierz **Rozmowa osobista** albo przejdź do **Moje grupy**. Możesz utworzyć grupę, skopiować kod zaproszenia lub dołączyć, korzystając z kodu. **Profil grupy** pokazuje podsumowanie zapisanych preferencji członków. **Rozmowa grupowa** otwiera czat w tym kontekście.
 
-Z katalogu rozwiązania możesz też uruchomić projekt bezpośrednio w terminalu.
+Przez **Demo** wybierzesz profil Anny, Piotra lub Oli. W trybie demonstracyjnym do rozmowy wystarczy Ollama i źródło repertuaru. Przycisk **Panel** w rozmowie konta wraca do panelu. Wybranie profilu rozmowy tworzy nowy czat.
 
-```powershell
-dotnet run --project .\CinemaAgent.Web\CinemaAgent.Web.csproj
-```
+## Motywy i edycja frontendu
 
-## 4. Edytuj frontend z podglądem na żywo
+Przycisk słońca lub księżyca w nagłówku przełącza jasny i ciemny motyw. Wybór zapamiętuje przeglądarka, również po odświeżeniu i wylogowaniu.
 
-Zostaw `CinemaAgent.Web` uruchomiony w Visual Studio na porcie `5095`. W drugim terminalu, z katalogu rozwiązania, uruchom:
+Obie palety są w `CinemaAgent.Frontend/src/theme.css`. Blok `:root` ustawia ciemny motyw, a `:root[data-theme='light']` ustawia jasny. `--accent`, `--accent-hover` i `--on-accent` kontrolują różowe wyróżnienia, stan najechania i kolor tekstu na wyróżnionym tle. Pozostałe zmienne opisują tła, tekst, obramowania i awatary.
 
-```powershell
-Set-Location .\CinemaAgent.Frontend
-npm.cmd run dev
-```
+Podczas edycji wystartuj `npm.cmd run dev` w `CinemaAgent.Frontend` i otwórz [http://localhost:5173](http://localhost:5173). Projekt `CinemaAgent.Web` powinien nadal działać na `5095`. Vite przekazuje do niego zapytania `/api`. Aby odświeżyć wersję serwowaną pod `5095`, ponownie wykonaj `npm.cmd run build`.
 
-Otwórz [http://localhost:5173](http://localhost:5173). To adres Vite, który odświeża stronę po zmianach w `src` i przekazuje zapytania `/api` do ASP.NET na porcie `5095`. Do codziennej edycji używaj portu `5173`. Aby zobaczyć zmiany pod adresem `5095`, ponownie wykonaj `npm.cmd run build`.
+## Alternatywne źródła repertuaru
 
-## Jak React jest podłączony do agenta
+Ustawień repertuaru i kont używa ten sam projekt webowy, ale możesz skonfigurować je niezależnie.
 
-| Plik lub projekt | Rola |
+| `Data:Mode` w `CinemaAgent.Web/websettings.json` | Konfiguracja |
 | --- | --- |
-| `CinemaAgent.Frontend/src/App.tsx` | Wybór profilu demonstracyjnego. |
-| `CinemaAgent.Frontend/src/Chat.tsx` | Rozmowa, wybór miasta i stan oczekiwania na odpowiedź. |
-| `CinemaAgent.Frontend/src/Recommendations.tsx` | Kafelki seansów i linki do biletów. Puste pole plakatu ma proporcje 2:3. |
-| `CinemaAgent.Frontend/src/api.ts` | Wywołania HTTP z Reacta do projektu webowego. |
-| `CinemaAgent.Web/Program.cs` i `ChatSessions.cs` | Endpointy, konfiguracja danych i modelu, historia rozmowy oraz uruchamianie `AgentLoop`. |
-| `CinemaAgent/Tools/RecommendationTools.cs` | Narzędzie `show_recommendations`. Sprawdza identyfikatory i układa kafelki w kolejności wybranej przez agenta. |
-
-1. React pobiera profile z `GET /api/profiles`. Kliknięcie profilu wywołuje `POST /api/sessions`. Serwer wiąże profil z identyfikatorem rozmowy, który zwraca do Reacta.
-2. React wysyła pytanie, identyfikator rozmowy i opcjonalnie miasto do `POST /api/chat`. Serwer wywołuje istniejący `AgentLoop` dla tego profilu.
-3. `get_screenings` pobiera repertuar. Kiedy agent chce pokazać konkretne wyniki, wywołuje `show_recommendations` z identyfikatorami filmów i referencjami seansów zwróconymi w tej turze. Instrukcje tego kroku są w `film-recommendation` i `screening-search`.
-4. Serwer odsyła `answer` oraz `cards`. React wyświetla tekst czatu i kafelki z dwóch pól tej samej odpowiedzi. Jeśli agent dopytuje lub nie ma seansów, lista kart jest pusta.
-
-Sesja demonstracyjna działa w pamięci serwera przez 30 minut bez aktywności. Zmiana profilu, odświeżenie strony i restart serwera pozwalają rozpocząć nową rozmowę. Na etapie dodawania logowania serwer powinien wybrać profil na podstawie uwierzytelnionego konta, a kod odpowiedzialny za rozmowę może nadal przyjmować ten sam model `UserProfile`.
-
-## Gdy masz już Redis albo API repertuaru
-
-W `CinemaAgent.Web/websettings.json` ustaw `Data:Mode` na `Redis` i dodaj `Redis:ConnectionString`, żeby projekt webowy czytał z istniejącego Redisa. Standardowa ścieżka z plikiem JSON korzysta z `Data:Mode` ustawionego na `Local`.
-
-Jeśli agent ma pobierać dane przez `CinemaAgent.Api`, ustaw `Data:Mode` na `Api` i uruchom także `CinemaAgent.Api`. `CinemaApi:BaseUrl` ma wskazywać adres tego procesu. `CinemaApi:Key` przechowuj w sekretach projektu webowego. Poniższe polecenia uruchom z katalogu rozwiązania, podstawiając adres i aktualny klucz z konfiguracji API.
-
-```powershell
-dotnet user-secrets set "CinemaApi:BaseUrl" "http://localhost:<port-api>" --project .\CinemaAgent.Web
-dotnet user-secrets set "CinemaApi:Key" "<klucz-z-konfiguracji-api>" --project .\CinemaAgent.Web
-```
+| `Redis` | Domyślny tryb. Adres połączenia ustawisz przez `Redis:ConnectionString` lub istniejące `Data:ConnectionString`. |
+| `Local` | Ustaw `Data:LocalPath` na `../data/kinowo`. Z `src` pobierz dane przez `py .\Scripts\kinowo_scraper.py --city warszawa --output-dir .\data\kinowo`. Po aktualizacji plików zrestartuj projekt webowy. |
+| `Api` | Ustaw `CinemaApi:BaseUrl` na adres uruchomionego API. Skonfiguruj `Api:Key` dla `CinemaAgent.Api` i ten sam klucz jako `CinemaApi:Key` dla `CinemaAgent.Web`, korzystając z `dotnet user-secrets set`. Klucz służy wyłącznie do odczytu repertuaru przez API. |
 
 ## Gdy coś się nie uruchamia
 
 | Objaw | Co sprawdzić |
 | --- | --- |
-| Na `5095` pojawia się komunikat o `npm run build`. | W katalogu `CinemaAgent.Frontend` wykonaj `npm.cmd ci` i `npm.cmd run build`. Potem ponownie uruchom serwer webowy. |
-| Profile się nie wczytują pod `5173`. | Sprawdź, czy `CinemaAgent.Web` działa pod `5095` i czy otwiera się `http://localhost:5095/api/profiles`. |
-| Czat zgłasza brak repertuaru. | Sprawdź `Data:Mode`, ścieżkę `Data:LocalPath` oraz obecność pliku `warszawa.json`. |
-| Czat odpowiada, ale nie znajduje seansów. | Pobierz świeże dane i zrestartuj serwer. Jeśli pobrałaś tylko Warszawę, wybierz Annę lub Olę albo ustaw miasto Warszawa. Domyślne miasto Piotra to Biłgoraj. |
-| Agent jest niedostępny. | Uruchom Ollamę, sprawdź `ollama list` i ustaw zgodną nazwę w `Ollama:Model`. Szczegóły błędu są w wyjściu projektu webowego. |
-| Model odpowiada tekstem, ale pomija kafelki mimo znalezionych seansów. | Sprawdź, czy używany model obsługuje wywołania narzędzi. Możesz tymczasowo ustawić `Agent:Debug` na `true` w konfiguracji webowej i sprawdzić, czy model wywołał `show_recommendations`. |
-
-Dokumentacja instalacji i uruchamiania jest dostępna w [Microsoft Learn dla .NET na Windows](https://learn.microsoft.com/dotnet/core/install/windows?tabs=net90), [dokumentacji Visual Studio](https://learn.microsoft.com/visualstudio/ide/how-to-set-multiple-startup-projects), [Vite](https://vite.dev/guide/) i [Ollamie dla Windows](https://github.com/ollama/ollama/blob/main/docs/windows.mdx).
+| Na `5095` pojawia się komunikat o `npm run build`. | W katalogu `CinemaAgent.Frontend` wykonaj `npm.cmd ci`, a następnie `npm.cmd run build`. |
+| Logowanie lub grupy zgłaszają niedostępne API. | Sprawdź endpoint `/health`, konfigurację `CinemaApi:BaseUrl`, PostgreSQL i sekrety projektu `CinemaAgent.Api`. |
+| Agent jest niedostępny. | Sprawdź Ollamę, nazwę modelu i `Data:Mode` w `websettings.json`. |
+| Brak seansów w wybranym mieście. | Odśwież repertuar i sprawdź miasto oraz datę. Przy danych wyłącznie z Warszawy możesz zmienić miasto w nagłówku czatu. |
+| Agent odpowiada tekstem, ale pomija kafelki. | Sprawdź, czy model obsługuje wywołania narzędzi. `Agent:Debug` w konfiguracji webowej pomaga sprawdzić wywołania `get_screenings` i `show_recommendations`. |

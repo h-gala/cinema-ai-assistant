@@ -116,7 +116,7 @@ public sealed class CinemaTools
         var movies = await ReadDocuments<MovieDocument>(keys, cancellationToken);
         var matching = movies
             .Where(pair => MatchesMovie(pair.Value, title, genre) &&
-                !IsHidden(pair.Value, hidden) && IsAllowed(pair.Value.AgeRating))
+                !IsHidden(pair.Value, hidden) && IsAllowed(pair.Value))
             .OrderBy(pair => pair.Value.Title, PolishOrder)
             .ThenBy(pair => pair.Key, StringComparer.Ordinal)
             .ToList();
@@ -229,6 +229,7 @@ public sealed class CinemaTools
             {
                 if (screening is null ||
                     string.IsNullOrWhiteSpace(screening.MovieId) ||
+                    !MatchesProfileFormat(screening) ||
                     !MatchesScreeningFormat(
                         screening.Format,
                         screening.Room,
@@ -271,7 +272,7 @@ public sealed class CinemaTools
                     $"movie:{candidate.Screening.MovieId}")))
             .Where(item =>
                 item.Movie is not null &&
-                IsAllowed(item.Movie.AgeRating) &&
+                IsAllowed(item.Movie) &&
                 MatchesMovie(item.Movie, title, genre) &&
                 !IsHidden(item.Movie, hidden))
             .OrderBy(item => item.Candidate.StartsAt)
@@ -486,7 +487,7 @@ public sealed class CinemaTools
         var candidates = documents
             .SelectMany(pair => pair.Value
                 .Where(screening => screening is not null &&
-                    !string.IsNullOrWhiteSpace(screening.MovieId) &&
+                    !string.IsNullOrWhiteSpace(screening.MovieId) && MatchesProfileFormat(screening) &&
                     TimeOnly.TryParseExact(screening.Time, "HH:mm", CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var local) && local == start)
                 .Select(screening => (Schedule: selected[pair.Key], Screening: screening)))
@@ -498,7 +499,7 @@ public sealed class CinemaTools
         var matches = candidates
             .Select(c => (c.Schedule, c.Screening, Movie: movies.GetValueOrDefault($"movie:{c.Screening.MovieId}")))
             .Where(item => item.Movie is not null &&
-                IsAllowed(item.Movie.AgeRating) && MatchesMovie(item.Movie, title, null))
+                IsAllowed(item.Movie) && MatchesMovie(item.Movie, title, null))
             .ToList();
 
         if (matches.Count == 0)
@@ -541,7 +542,7 @@ public sealed class CinemaTools
     /// <summary>Niechciane gatunki ukrywamy, chyba że użytkownik prosi o konkretny tytuł lub o ten gatunek.</summary>
     private string[] HiddenGenres(string? title, string? genre)
     {
-        if (!string.IsNullOrWhiteSpace(title) || user.DislikedGenres.Length == 0)
+        if (user.IsGroup || !string.IsNullOrWhiteSpace(title) || user.DislikedGenres.Length == 0)
             return [];
 
         var requestedGenres = ParseGenres(genre);
@@ -569,7 +570,7 @@ public sealed class CinemaTools
             if (id.StartsWith("movie:", StringComparison.Ordinal))
                 id = id["movie:".Length..];
             var documents = await ReadDocuments<MovieDocument>(new[] { $"movie:{id}" }, cancellationToken);
-            if (documents.TryGetValue($"movie:{id}", out var movie) && IsAllowed(movie.AgeRating))
+            if (documents.TryGetValue($"movie:{id}", out var movie) && IsAllowed(movie))
                 found.Add((id, movie));
             return found;
         }
@@ -581,7 +582,7 @@ public sealed class CinemaTools
 
         var movies = await ReadDocuments<MovieDocument>(keys, cancellationToken);
         return movies
-            .Where(pair => MatchesMovie(pair.Value, title, null) && IsAllowed(pair.Value.AgeRating))
+            .Where(pair => MatchesMovie(pair.Value, title, null) && IsAllowed(pair.Value))
             .OrderBy(pair => pair.Value.Title, PolishOrder)
             .Take(5)
             .Select(pair => (pair.Key["movie:".Length..], pair.Value))
@@ -728,8 +729,16 @@ public sealed class CinemaTools
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
     }
 
-    private bool IsAllowed(string? rating)
+    private bool MatchesProfileFormat(ScreeningDocument screening) =>
+        !user.SubtitlesOnly || MatchesScreeningFormat(screening.Format, null, "NAP") ||
+        MatchesScreeningFormat(screening.Format, null, "NAPISY");
+
+    private bool IsAllowed(MovieDocument movie)
     {
+        if (user.IsGroup && IsHidden(movie, user.DislikedGenres))
+            return false;
+
+        var rating = movie.AgeRating;
         if (!enforceAgeRating)
             return true;
 

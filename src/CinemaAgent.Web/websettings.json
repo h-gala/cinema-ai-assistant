@@ -15,6 +15,9 @@
     "Mode": "Redis",
     "ConnectionString": "127.0.0.1:6379"
   },
+  "CinemaApi": {
+    "BaseUrl": "http://localhost:5237"
+  },
   "Logging": {
     "LogLevel": {
       "Default": "Information",

@@ -32,7 +32,7 @@ public sealed class GroupClient(AccountClient account)
         using var response = await account.SendAsync(
             HttpMethod.Post, "groups/join", JsonContent.Create(new { inviteCode }));
         if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new HttpRequestException("Nie ma grupy z takim kodem.");
+            throw new HttpRequestException("Nie ma grupy z takim kodem.", null, HttpStatusCode.NotFound);
         await AccountClient.EnsureAsync(response);
     }
 

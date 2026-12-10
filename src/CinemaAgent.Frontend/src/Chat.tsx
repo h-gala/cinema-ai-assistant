@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import { ApiError, getCities, sendMessage, type Profile, type Recommendation } from './api';
 import { Brand } from './Brand';
@@ -23,7 +23,10 @@ function cityLabel(slug: string): string {
   return cityLabels[slug] ?? slug.split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
 }
 
-export function Chat({ sessionId, profile, onExit }: { sessionId: string; profile: Profile; onExit: () => void }) {
+export function Chat({ sessionId, profile, isAccount, themeToggle, onAccountExpired, onExit }: {
+  sessionId: string; profile: Profile; isAccount: boolean; themeToggle: ReactNode;
+  onAccountExpired: () => void; onExit: () => void;
+}) {
   const [city, setCity] = useState('');
   const [cities, setCities] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
@@ -33,10 +36,11 @@ export function Chat({ sessionId, profile, onExit }: { sessionId: string; profil
   const operation = useRef<AbortController | null>(null);
   const sequence = useRef(0);
   const log = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   const latest = messages.findLast(message => message.role === 'assistant');
-  const homeSlug = profile.city.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/\p{M}/gu, '');
+  const homeSlug = profile.city.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, '-');
 
   useEffect(() => {
     const request = new AbortController();
@@ -53,6 +57,8 @@ export function Chat({ sessionId, profile, onExit }: { sessionId: string; profil
     const element = log.current;
     if (element && element.scrollHeight > element.clientHeight) element.scrollTop = element.scrollHeight;
   }, [messages, pending, error]);
+
+  useEffect(() => { if (results.current) results.current.scrollTop = 0; }, [latest]);
 
   async function ask(question: Question, retry = false) {
     const text = question.text.trim();
@@ -76,6 +82,10 @@ export function Chat({ sessionId, profile, onExit }: { sessionId: string; profil
       }
     } catch (failure) {
       if (!request.signal.aborted) {
+        if (isAccount && failure instanceof ApiError && failure.status === 401) {
+          onAccountExpired();
+          return;
+        }
         setError({
           question,
           detail: failure instanceof Error ? failure.message : 'Coś poszło nie tak. Spróbuj ponownie.',
@@ -110,23 +120,25 @@ export function Chat({ sessionId, profile, onExit }: { sessionId: string; profil
           <label className={styles.city}>
             <span>Miasto</span>
             <select value={city} onChange={event => setCity(event.target.value)} disabled={pending}>
-              <option value="">{profile.city}</option>
+              <option value="">{profile.city || 'Dowolne miasto'}</option>
               {cities.filter(slug => slug !== homeSlug).map(slug => (
                 <option key={slug} value={slug}>{cityLabel(slug)}</option>
               ))}
             </select>
           </label>
-          <button type="button" className={styles.switchProfile} onClick={onExit} aria-label="Zmień profil">
+          <button type="button" className={styles.switchProfile} onClick={onExit} aria-label={isAccount ? 'Wróć do panelu konta' : 'Zmień profil'}>
             <span className={styles.miniAvatar} data-profile={profile.id} aria-hidden="true">{profile.name[0]}</span>
             <span className={styles.activeName}>{profile.name}</span>
-            <span className={styles.switchLabel}>Zmień<span className={styles.switchSuffix}> profil</span></span>
+            <span className={styles.switchLabel}>{isAccount ? 'Panel' : <>Zmień<span className={styles.switchSuffix}> profil</span></>}</span>
           </button>
+          {themeToggle}
         </div>
       </header>
       <main className={styles.chatLayout}>
         <section className={styles.conversation} aria-labelledby="chat-title">
           <div className={styles.conversationTitle}>
             <h1 id="chat-title">Rozmowa</h1>
+            <span className={styles.contextName}>{profile.name}</span>
           </div>
           <div className={styles.transcript} ref={log} role="log" aria-label="Wiadomości">
             {messages.length === 0 && (
@@ -173,7 +185,8 @@ export function Chat({ sessionId, profile, onExit }: { sessionId: string; profil
         </section>
         <aside className={styles.results} aria-labelledby="results-title">
           <div className={styles.resultsTitle}><h2 id="results-title">Polecane seanse</h2></div>
-          {latest?.cards?.length ? <Recommendations cards={latest.cards} /> : (
+          {latest?.cards?.length ? <div className={styles.resultsScroll} ref={results} role="region" tabIndex={0}
+            aria-label="Lista polecanych seansów"><Recommendations cards={latest.cards} /></div> : (
             <div className={styles.resultsEmpty}>
               <span className={styles.ticketOutline} aria-hidden="true" />
               <p>{latest ? 'Brak kafelków w ostatniej odpowiedzi.' : 'Tutaj pojawią się seanse wybrane przez agenta.'}</p>

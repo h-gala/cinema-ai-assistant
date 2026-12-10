@@ -1,4 +1,5 @@
 using CinemaAgent.Models;
+using CinemaAgent.App;
 
 namespace CinemaAgent.Users;
 
@@ -50,7 +51,7 @@ public static class GroupSession
                 return null;
             }
             Console.WriteLine($"Grupa '{group.Name}': {profile.MemberCount} os., najmłodsza osoba ma {profile.MinAge} lat.");
-            return ToUserProfile(group, profile);
+            return ProfileMapper.ToUserProfile(group, profile);
         }
         catch (HttpRequestException ex)
         {
@@ -59,15 +60,4 @@ public static class GroupSession
         }
     }
 
-    // Twarde ograniczenia grupy trafiają do niechcianych gatunków, a wiek to najmłodszy członek.
-    private static UserProfile ToUserProfile(GroupInfo group, GroupProfileData p) => new(
-        group.Id.ToString(),
-        $"Grupa {group.Name}",
-        p.MinAge,
-        p.GenreScores.OrderByDescending(x => x.Value).Select(x => x.Key).ToArray(),
-        p.Excluded,
-        null,
-        "evening",
-        $"Profil grupowy ({p.MemberCount} os.). Wybierz film odpowiedni dla wszystkich.",
-        p.City ?? "");
 }

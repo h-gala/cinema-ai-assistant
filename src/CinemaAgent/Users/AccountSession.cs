@@ -1,4 +1,5 @@
 using CinemaAgent.Models;
+using CinemaAgent.App;
 
 namespace CinemaAgent.Users;
 
@@ -24,7 +25,7 @@ public static class AccountSession
                 profile = ProfileWizard.CreateProfile();
                 await client.SaveProfileAsync(profile);
             }
-            return new AccountResult(client, ToUserProfile(email, profile));
+            return new AccountResult(client, ProfileMapper.ToUserProfile(email, profile));
         }
         catch (HttpRequestException ex)
         {
@@ -33,13 +34,4 @@ public static class AccountSession
         }
     }
 
-    private static UserProfile ToUserProfile(string email, ProfileData p)
-    {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var age = today.Year - p.BirthDate.Year;
-        if (p.BirthDate > today.AddYears(-age)) age--;
-
-        return new UserProfile(email, p.Name, age, p.Liked, p.Excluded,
-            p.Network, p.PreferredTime, p.Description, p.City);
-    }
 }

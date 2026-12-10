@@ -54,6 +54,6 @@ public sealed class AccountClient(HttpClient http)
     {
         if (response.IsSuccessStatusCode) return;
         var details = await response.Content.ReadAsStringAsync();
-        throw new HttpRequestException($"{(int)response.StatusCode} {details}");
+        throw new HttpRequestException($"{(int)response.StatusCode} {details}", null, response.StatusCode);
     }
 }

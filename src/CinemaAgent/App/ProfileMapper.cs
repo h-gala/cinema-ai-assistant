@@ -1,5 +1,6 @@
 using CinemaAgent.Models;
 using CinemaAgent.Users;
+using CinemaAgent.Agent;
 
 namespace CinemaAgent.App;
 
@@ -8,12 +9,12 @@ public static class ProfileMapper
 {
     public static UserProfile ToUserProfile(string email, ProfileData p)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateOnly.FromDateTime(AgentClock.Now(null).DateTime);
         var age = today.Year - p.BirthDate.Year;
         if (p.BirthDate > today.AddYears(-age)) age--;
 
         return new UserProfile(email, p.Name, age, p.Liked, p.Excluded,
-            p.Network, p.PreferredTime, p.Description, p.City);
+            p.Network, p.PreferredTime, p.Description, p.City, p.SubtitlesOnly);
     }
 
     // Wykluczenia grupy to niechciane gatunki, a wiek to najmłodsza osoba.
@@ -26,5 +27,5 @@ public static class ProfileMapper
         null,
         "evening",
         $"Profil grupowy ({p.MemberCount} os.). Wybierz film odpowiedni dla wszystkich.",
-        p.City ?? "");
+        p.City ?? "", p.SubtitlesOnly, IsGroup: true);
 }

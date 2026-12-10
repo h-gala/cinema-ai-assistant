@@ -40,8 +40,13 @@ public static class SystemPrompt
         {
             $"Aktualny użytkownik: {user.Name}, {user.Age} lat, miasto: {user.City}.",
             $"Lubiane gatunki: {List(user.FavoriteGenres)}.",
-            $"Niechciane gatunki: {List(user.DislikedGenres)} (narzędzia domyślnie je ukrywają)."
+            user.IsGroup
+                ? $"Wykluczone gatunki grupy: {List(user.DislikedGenres)}. Traktuj je jako wiążące ograniczenie."
+                : $"Niechciane gatunki: {List(user.DislikedGenres)} (narzędzia domyślnie je ukrywają)."
         };
+
+        if (user.SubtitlesOnly)
+            lines.Add("Szukaj tylko seansów z napisami według potwierdzonego formatu repertuaru.");
 
         if (Network(user.PreferredNetworkId) is { } network)
             lines.Add($"Preferowana sieć: {network} (tylko preferencja; nie zawężaj wyłącznie do niej).");

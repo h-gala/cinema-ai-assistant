@@ -1,0 +1,64 @@
+.accountMain { max-width: 1050px; margin: 0 auto; display: grid; gap: 18px; }
+.accountIntro { display: flex; align-items: end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.accountIntro > div { min-width: 0; }
+.accountIntro h1 { font: 400 clamp(44px, 7vw, 82px)/1 var(--heading); overflow-wrap: anywhere; }
+.accountIntro em { color: var(--accent); }
+.email { margin-bottom: 7px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.segments { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.accountMain > .segments { margin-bottom: 0; }
+.segments button, .primary, .secondary {
+  padding: 9px 13px;
+  min-height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+}
+.segments button:hover, .secondary:hover { border-color: var(--accent); background: var(--surface-hover); }
+.segments button[aria-pressed='true'] { background: var(--surface-hover); border-color: var(--accent); color: var(--accent); }
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.segments button:disabled, .primary:disabled, .secondary:disabled { opacity: .63; }
+.stack, .panel, .groupList { display: grid; gap: 14px; align-content: start; }
+.stack > button { justify-self: start; }
+.stack h2 { margin-bottom: 0; }
+.panel { padding: clamp(14px, 3vw, 24px); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; min-width: 0; }
+.panel h2 { font-size: 20px; font-weight: 600; }
+.stack label { min-width: 0; display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.stack :is(input:not([type='checkbox']), textarea, select) {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 42px;
+  border: 1px solid var(--border-strong); border-radius: 9px;
+  background: var(--surface-inset); color: var(--text); font: inherit; font-weight: 400;
+  padding: 9px 11px;
+}
+.stack textarea { resize: vertical; }
+.stack input::placeholder { color: var(--muted); }
+.hint, .status { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.status { color: var(--accent); }
+.alert {
+  color: var(--error-text); background: var(--error-surface); border: 1px solid var(--error-border);
+  border-radius: 9px; padding: 11px 13px; font-size: 14px; overflow-wrap: anywhere;
+}
+.alert button { margin-top: 8px; }
+.alert + .stack { margin-top: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.wide { grid-column: 1 / -1; }
+.stack .checkbox { display: flex; align-items: center; align-self: end; min-height: 42px; }
+.checkbox input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.buttonRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.groupLayout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 15px; align-items: start; }
+.groupList { list-style: none; padding: 0; margin: 0; }
+.groupList:empty { display: none; }
+.groupList > li { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-raised); min-width: 0; }
+.groupList h3 { font-weight: 600; overflow-wrap: anywhere; }
+.codeRow { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.codeRow code { color: var(--text); overflow-wrap: anywhere; font-size: 12px; }
+.codeRow .secondary { min-height: 34px; padding-block: 4px; }
+.details { display: grid; gap: 7px; margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+.details > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .groupLayout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .fields { grid-template-columns: minmax(0, 1fr); } }

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Net;
 using CinemaAgent.Agent;
 using CinemaAgent.Storage;
 using CinemaAgent.Tools;
@@ -17,6 +18,7 @@ builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ChatSessions>();
+builder.Services.AddSingleton<WebAccounts>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("Agent").Get<AgentOptions>() ?? new AgentOptions());
 builder.Services.AddSingleton<IChatClient>(_ =>
 {
@@ -26,7 +28,14 @@ builder.Services.AddSingleton<IChatClient>(_ =>
         config.GetValue("Ollama:NumCtx", 16384));
 });
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(
-    builder.Configuration["Redis:ConnectionString"] ?? "127.0.0.1:6379"));
+    builder.Configuration["Redis:ConnectionString"] ?? builder.Configuration["Data:ConnectionString"] ?? "127.0.0.1:6379"));
+builder.Services.AddHttpClient("CinemaAccounts", client =>
+{
+    var apiUrl = builder.Configuration["CinemaApi:BaseUrl"];
+    if (string.IsNullOrWhiteSpace(apiUrl)) throw new InvalidOperationException("Ustaw CinemaApi:BaseUrl.");
+    client.BaseAddress = new Uri(apiUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
 builder.Services.AddHttpClient("CinemaData", client =>
 {
     var apiUrl = builder.Configuration["CinemaApi:BaseUrl"];
@@ -52,6 +61,7 @@ builder.Services.AddSingleton<ICinemaStore>(services =>
 
 var app = builder.Build();
 app.UseStaticFiles();
+app.MapWebAccounts();
 
 app.MapGet("/api/profiles", () => UserProfiles.All.Values.Select(profile => new
 {
@@ -80,7 +90,7 @@ app.MapGet("/api/cities", async Task<IResult> (HttpContext http, AgentOptions op
     }
 });
 
-app.MapPost("/api/chat", async Task<IResult> (SendMessage request, ChatSessions sessions, HttpContext http,
+app.MapPost("/api/chat", async Task<IResult> (SendMessage request, ChatSessions sessions, WebAccounts accounts, HttpContext http,
     AgentOptions options, CancellationToken ct) =>
 {
     var message = request.Message?.Trim();
@@ -94,14 +104,30 @@ app.MapPost("/api/chat", async Task<IResult> (SendMessage request, ChatSessions 
     if (!sessions.TryGet(request.SessionId, out var session))
         return Results.Problem("Sesja wygasła. Wybierz profil ponownie.", statusCode: 410);
 
+    var account = session.AccountId is null ? null : accounts.Find(http);
+    if (session.AccountId is { } owner && account?.Id != owner)
+        return Results.Problem("Sesja konta wygasła. Zaloguj się ponownie.", statusCode: 401);
+
     if (!await session.Gate.WaitAsync(0, ct))
         return Results.Problem("Agent nadal odpowiada na poprzednie pytanie.", statusCode: 409);
 
     try
     {
+        var profile = await session.GetProfileAsync(account);
+        if (profile is null)
+            return Results.Problem("Profil rozmowy jest niedostępny. Wybierz inny profil.", statusCode: 410);
         var store = http.RequestServices.GetRequiredService<ICinemaStore>();
         var chat = http.RequestServices.GetRequiredService<IChatClient>();
-        return Results.Ok(await session.ReplyAsync(message, request.City, store, chat, options, ct));
+        return Results.Ok(await session.ReplyAsync(profile, message, request.City, store, chat, options, ct));
+    }
+    catch (HttpRequestException ex) when (account is not null && ex.StatusCode == HttpStatusCode.Unauthorized)
+    {
+        accounts.SignOut(http);
+        return Results.Problem("Sesja konta wygasła. Zaloguj się ponownie.", statusCode: 401);
+    }
+    catch (HttpRequestException ex) when (session.AccountId is not null && ex.StatusCode == HttpStatusCode.NotFound)
+    {
+        return Results.Problem("Profil rozmowy jest niedostępny. Wybierz inny profil.", statusCode: 410);
     }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested)
     {

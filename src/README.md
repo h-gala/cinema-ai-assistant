@@ -11,6 +11,9 @@ Odpowiada po polsku na pytania o seanse w polskich kinach i uwzględnia profil u
 | Redis | filmy i seanse |
 | PostgreSQL | konta, profile, grupy |
 
+
+[Instrukcja uruchomienia panelu React w Visual Studio](URUCHOMIENIE.md) obejmuje logowanie, profile, grupy i konfigurację motywu.
+
 ## Interfejs webowy
 
 Ekran wyboru profilu, czat i kafelki seansów uruchomisz z projektu `CinemaAgent.Web`. Kroki dla Windows i Visual Studio 2026 znajdziesz w [instrukcji uruchomienia](URUCHOMIENIE.md).
@@ -243,4 +246,4 @@ Inne interfejsy (np. webowy) mogą użyć tych samych klocków: `AccountClient` 
 
 ## Ograniczenia
 
-Brakuje edycji profilu po rejestracji, wychodzenia z grupy i jej usuwania, resetu hasła, usuwania konta i odświeżania tokenu. Konfiguracja służy do pracy lokalnej, nie do publicznego wdrożenia.
+Panel webowy pozwala edytować profil po rejestracji. Brakuje wychodzenia z grupy i jej usuwania, resetu hasła, usuwania konta i odświeżania tokenu. Konfiguracja służy do pracy lokalnej, nie do publicznego wdrożenia.

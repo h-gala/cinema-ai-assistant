@@ -2,6 +2,7 @@ using CinemaAgent.Agent;
 using CinemaAgent.Models;
 using CinemaAgent.Storage;
 using CinemaAgent.Tools;
+using CinemaAgent.Users;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -9,10 +10,10 @@ namespace CinemaAgent.Web;
 
 internal sealed class ChatSessions(IMemoryCache cache)
 {
-    public Guid Create(UserProfile profile)
+    public Guid Create(UserProfile profile, Guid? accountId = null, GroupInfo? group = null)
     {
         var id = Guid.NewGuid();
-        cache.Set(id, new ChatSession(profile), new MemoryCacheEntryOptions
+        cache.Set(id, new ChatSession(profile, accountId, group), new MemoryCacheEntryOptions
         {
             SlidingExpiration = TimeSpan.FromMinutes(30)
         });
@@ -29,16 +30,20 @@ internal sealed class ChatSessions(IMemoryCache cache)
 
 internal sealed record ChatReply(string Answer, IReadOnlyList<RecommendedFilm> Cards);
 
-internal sealed class ChatSession(UserProfile profile)
+internal sealed class ChatSession(UserProfile profile, Guid? accountId, GroupInfo? group)
 {
     private List<ChatMessage> history = [];
+    public Guid? AccountId => accountId;
     public SemaphoreSlim Gate { get; } = new(1, 1);
 
-    public async Task<ChatReply> ReplyAsync(string message, string? city, ICinemaStore store,
+    public Task<UserProfile?> GetProfileAsync(BrowserAccount? account) => account is null
+        ? Task.FromResult<UserProfile?>(profile) : account.GetChatProfileAsync(group);
+
+    public async Task<ChatReply> ReplyAsync(UserProfile currentProfile, string message, string? city, ICinemaStore store,
         IChatClient chat, AgentOptions options, CancellationToken ct)
     {
         var now = AgentClock.Now(options.Now);
-        var activeProfile = city is null ? profile : profile with { City = city };
+        var activeProfile = city is null ? currentProfile : currentProfile with { City = city };
         var recommendations = new RecommendationTools();
         var tools = new CinemaTools(store, activeProfile, options.EnforceAgeRating,
             () => now.ToUniversalTime(), recommendations).CreateAll()
