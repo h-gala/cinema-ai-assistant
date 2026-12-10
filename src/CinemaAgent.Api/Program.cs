@@ -1,6 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
+using CinemaAgent.Api;
 using CinemaAgent.Storage;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Npgsql;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,13 +15,30 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 builder.Services.AddSingleton<ICinemaStore>(sp =>
     new RedisCinemaStore(sp.GetRequiredService<IConnectionMultiplexer>()));
 
+builder.Services.AddSingleton(NpgsqlDataSource.Create(
+    builder.Configuration.GetConnectionString("Db")
+        ?? throw new InvalidOperationException("ConnectionStrings:Db is missing")));
+builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
 
-// Simple API-key auth (everything except /health)
+// Tworzy brakujące tabele przy starcie
+await Accounts.InitDbAsync(app.Services.GetRequiredService<NpgsqlDataSource>());
+
+// Klucz API chroni dane kinowe; konta i grupy używają tokenu użytkownika
 var expectedKey = Encoding.UTF8.GetBytes(builder.Configuration["Api:Key"] ?? "");
+string[] withoutKey = ["/health", "/auth", "/me", "/groups"];
 app.Use(async (ctx, next) =>
 {
-    if (ctx.Request.Path.StartsWithSegments("/health")) { await next(); return; }
+    if (withoutKey.Any(p => ctx.Request.Path.StartsWithSegments(p))) { await next(); return; }
 
     var provided = Encoding.UTF8.GetBytes(ctx.Request.Headers["X-Api-Key"].ToString());
     if (expectedKey.Length == 0 || provided.Length != expectedKey.Length ||
@@ -28,6 +49,11 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+
+app.UseAuthentication();
+app.UseRateLimiter();
+app.UseAuthorization();
+app.MapAccounts();
 
 app.MapGet("/health", () => Results.Ok());
 
